@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>中大午食轉盤 NCU Lunch Wheel</title>
+  <style>
+    :root {
+      --bg: #faf7f2;
+      --surface: #ffffff;
+      --surface-soft: #f4efe6;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #ea580c;
+      --primary-hover: #c2410c;
+      --accent: #0f766e;
+      --border: #e5dfd5;
+      --shadow: 0 10px 25px rgba(31, 41, 55, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .header-inner {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; }
+
+    .brand-badge {
+      background: #ffedd5;
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 999px;
+    }
+
+    .brand h1 { margin: 0; font-size: 18px; }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 14px;
+      transition: 0.15s ease;
+    }
+
+    button:hover { background: var(--surface-soft); }
+    button.primary { background: var(--primary); color: #fff; border-color: var(--primary); font-weight: 600; }
+    button.primary:hover { background: var(--primary-hover); }
+    button.accent { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+    button.danger-soft { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .container {
+      max-width: 1160px;
+      margin: 24px auto;
+      padding: 0 20px 40px;
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 24px;
+    }
+
+    @media (max-width: 900px) {
+      .container { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .card + .card { margin-top: 20px; }
+
+    .card-title {
+      margin: 0 0 14px;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .wheel-wrap { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+
+    .wheel-stage {
+      position: relative;
+      width: 340px;
+      max-width: 100%;
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pointer {
+      position: absolute;
+      top: -8px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 14px solid transparent;
+      border-right: 14px solid transparent;
+      border-top: 26px solid var(--primary);
+      z-index: 5;
+      filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2));
+    }
+
+    canvas#wheelCanvas {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      transition: transform 3.4s cubic-bezier(0.17, 0.89, 0.25, 1);
+    }
+
+    .spin-controls { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+    .result-box {
+      width: 100%;
+      background: var(--surface-soft);
+      border: 1px dashed #d6cfc2;
+      border-radius: 12px;
+      padding: 14px 16px;
+      text-align: center;
+    }
+
+    .result-name { font-size: 20px; font-weight: 700; color: var(--primary); margin: 4px 0; }
+
+    .filters { margin-top: 18px; display: grid; gap: 12px; }
+    .filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .filter-label { font-size: 13px; color: var(--muted); min-width: 64px; }
+    .chip { padding: 5px 11px; font-size: 13px; border-radius: 999px; }
+    .chip.active { background: var(--text); color: #fff; border-color: var(--text); }
+
+    .add-form {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr auto;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 640px) {
+      .add-form { grid-template-columns: 1fr; }
+    }
+
+    input, select {
+      font: inherit;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+      color: var(--text);
+      width: 100%;
+    }
+
+    .meal-list { max-height: 300px; overflow-y: auto; display: grid; gap: 8px; }
+
+    .meal-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+    }
+
+    .meal-left { display: flex; align-items: center; gap: 10px; }
+    .meal-meta { font-size: 12px; color: var(--muted); }
+
+    .ai-box {
+      background: #f0fdfa;
+      border: 1px solid #99f6e4;
+      border-radius: 12px;
+      padding: 14px;
+    }
+
+    .ai-actions { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+
+    .history-list {
+      margin: 10px 0 0;
+      padding-left: 18px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .status-note {
+      font-size: 12px;
+      color: var(--accent);
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <h1>中大午食轉盤</h1>
+        <span class="brand-badge">NCU Lunch Wheel</span>
+      </div>
+      <div class="header-actions">
+        <span id="authStatus" class="meal-meta">訪客模式（本機模擬）</span>
+        <button id="toggleAuthBtn" type="button">模擬 Google 登入</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section>
+      <div class="card">
+        <h2 class="card-title">
+          <span>午餐抽籤轉盤</span>
+          <span id="candidateCount" class="meal-meta">候選：0 項</span>
+        </h2>
+
+        <div class="wheel-wrap">
+          <div class="wheel-stage">
+            <div class="pointer"></div>
+            <canvas id="wheelCanvas" width="420" height="420"></canvas>
+          </div>
+
+          <div class="spin-controls">
+            <button id="spinBtn" class="primary" type="button">開始抽籤</button>
+            <button id="excludeLastBtn" class="danger-soft" type="button" disabled>排除剛抽中並重抽</button>
+            <button id="confirmEatBtn" class="accent" type="button" disabled>確認吃這家</button>
+          </div>
+
+          <div class="result-box" id="resultBox">
+            <div class="meal-meta">抽籤結果</div>
+            <div class="result-name" id="resultName">尚未抽籤</div>
+            <div class="meal-meta" id="resultDetail">設定條件後按下「開始抽籤」</div>
+          </div>
+        </div>
+
+        <div class="filters">
+          <div class="filter-row" id="areaFilters"><span class="filter-label">區域：</span></div>
+          <div class="filter-row" id="budgetFilters"><span class="filter-label">預算：</span></div>
+          <div class="filter-row" id="categoryFilters"><span class="filter-label">類型：</span></div>
+          <div class="filter-row">
+            <span class="filter-label">搜尋：</span>
+            <input id="searchInput" type="text" placeholder="輸入店名或餐點關鍵字（如：松苑、麵、咖哩）" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="card">
+        <h2 class="card-title">
+          <span>候選餐點清單</span>
+          <button id="resetDefaultBtn" type="button">重設預設清單</button>
+        </h2>
+
+        <form class="add-form" id="addMealForm">
+          <input id="mealNameInput" type="text" placeholder="新增餐點或店名" required />
+          <select id="mealAreaInput">
+            <option value="校內">校內</option>
+            <option value="宵夜街">宵夜街</option>
+            <option value="後門">後門</option>
+          </select>
+          <select id="mealBudgetInput">
+            <option value="100元以下">100元以下</option>
+            <option value="100-150元">100-150元</option>
+            <option value="150元以上">150元以上</option>
+          </select>
+          <button class="primary" type="submit">新增</button>
+        </form>
+
+        <div class="meal-list" id="mealList"></div>
+        <div class="status-note" id="syncStatus">資料狀態：本機暫存</div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title"><span>AI 午餐小幫手</span></h2>
+        <div class="ai-box">
+          <div id="aiSuggestionText">點擊下方按鈕，依目前篩選與紀錄產生午餐建議。</div>
+          <div class="ai-actions">
+            <button id="askAiBtn" type="button">產生 AI 建議</button>
+            <button id="applyAiBtn" type="button" disabled>採用此建議</button>
+          </div>
+        </div>
+
+        <h3 class="card-title" style="margin-top: 18px;"><span>近期午餐紀錄</span></h3>
+        <ul class="history-list" id="historyList"></ul>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "ncu_lunch_wheel_v1";
+    const COLORS = ["#f97316", "#0d9488", "#eab308", "#3b2f6", "#ec4899", "#8b5cf6", "#10b981", "#f43f5e"];
+
+    const DEFAULT_MEALS = [
+      { id: "m1", name: "松苑自助餐", area: "校內", budget: "100-150元", category: "飯食", enabled: true },
+      { id: "m2", name: "九餐水餃麵食", area: "校內", budget: "100元以下", category: "麵食/水餃", enabled: true },
+      { id: "m3", name: "宵夜街大滷麵", area: "宵夜街", budget: "100-150元", category: "麵食/水餃", enabled: true },
+      { id: "m4", name: "宵夜街炒飯", area: "宵夜街", budget: "100-150元", category: "飯食", enabled: true },
+      { id: "m5", name: "後門咖哩飯", area: "後門", budget: "100-150元", category: "飯食", enabled: true },
+      { id: "m6", name: "後門健康餐盒", area: "後門", budget: "150元以上", category: "健康餐", enabled: true },
+      { id: "m7", name: "後門燒臘便當", area: "後門", budget: "100-150元", category: "飯食", enabled: true },
+      { id: "m8", name: "校內輕食沙拉", area: "校內", budget: "100-150元", category: "健康餐", enabled: true }
+    ];
+
+    const state = {
+      isMockLoggedIn: false,
+      areaFilter: "全部",
+      budgetFilter: "全部",
+      categoryFilter: "全部",
+      searchQuery: "",
+      meals: [],
+      history: [],
+      currentRotation: 0,
+      lastPickedMeal: null,
+      lastAiMeal: null
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.meals = Array.isArray(parsed.meals) && parsed.meals.length ? parsed.meals : structuredClone(DEFAULT_MEALS);
+          state.history = Array.isArray(parsed.history) ? parsed.history : [];
+          state.isMockLoggedIn = Boolean(parsed.isMockLoggedIn);
+          return;
+        }
+      } catch (e) {
+        console.error(e);
+      }
+      state.meals = structuredClone(DEFAULT_MEALS);
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        meals: state.meals,
+        history: state.history,
+        isMockLoggedIn: state.isMockLoggedIn
+      }));
+    }
+
+    function getFilteredMeals() {
+      return state.meals.filter((m) => {
+        if (!m.enabled) return false;
+        if (state.areaFilter !== "全部" && m.area !== state.areaFilter) return false;
+        if (state.budgetFilter !== "全部" && m.budget !== state.budgetFilter) return false;
+        if (state.categoryFilter !== "全部" && m.category !== state.categoryFilter) return false;
+        if (state.searchQuery.trim()) {
+          const q = state.searchQuery.trim().toLowerCase();
+          if (!m.name.toLowerCase().includes(q) && !m.area.toLowerCase().includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function renderFilterChips(containerId, options, currentVal, onSelect) {
+      const el = document.getElementById(containerId);
+      const label = el.querySelector(".filter-label").outerHTML;
+      el.innerHTML = label + options.map((opt) =>
+        `<button type="button" class="chip ${opt === currentVal ? "active" : ""}" data-val="${opt}">${opt}</button>`
+      ).join("");
+      el.querySelectorAll(".chip").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          onSelect(btn.dataset.val);
+          renderAll();
+        });
+      });
+    }
+
+    function drawWheel() {
+      const canvas = document.getElementById("wheelCanvas");
+      const ctx = canvas.getContext("2d");
+      const candidates = getFilteredMeals();
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const radius = cx - 8;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      document.getElementById("candidateCount").textContent = `候選：${candidates.length} 項`;
+      document.getElementById("spinBtn").disabled = candidates.length === 0;
+
+      if (candidates.length === 0) {
+        ctx.fillStyle = "#e5e7eb";
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#374151";
+        ctx.font = "bold 20px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("目前無符合選項", cx, cy);
+        return;
+      }
+
+      const sliceAngle = (Math.PI * 2) / candidates.length;
+      candidates.forEach((meal, i) => {
+        const start = i * sliceAngle;
+        const end = start + sliceAngle;
+        ctx.fillStyle = COLORS[i % COLORS.length];
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, start, end);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(start + sliceAngle / 2);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 15px sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText(meal.name.slice(0, 8), radius - 16, 5);
+        ctx.restore();
+      });
+    }
+
+    function spinWheel() {
+      const candidates = getFilteredMeals();
+      if (!candidates.length) return;
+
+      const idx = Math.floor(Math.random() * candidates.length);
+      const picked = candidates[idx];
+      const sliceDeg = 360 / candidates.length;
+      const targetCenterDeg = idx * sliceDeg + sliceDeg / 2;
+      const desiredMod = (270 - targetCenterDeg + 360) % 360;
+      const currentMod = ((state.currentRotation % 360) + 360) % 360;
+      let delta = desiredMod - currentMod;
+      if (delta < 0) delta += 360;
+      state.currentRotation += 360 * 5 + delta;
+
+      document.getElementById("wheelCanvas").style.transform = `rotate(${state.currentRotation}deg)`;
+      document.getElementById("spinBtn").disabled = true;
+      document.getElementById("resultName").textContent = "轉動中...";
+      document.getElementById("resultDetail").textContent = "正在幫你決定午餐";
+
+      setTimeout(() => {
+        state.lastPickedMeal = picked;
+        document.getElementById("resultName").textContent = picked.name;
+        document.getElementById("resultDetail").textContent = `${picked.area}・${picked.budget}・${picked.category}`;
+        document.getElementById("spinBtn").disabled = false;
+        document.getElementById("excludeLastBtn").disabled = false;
+        document.getElementById("confirmEatBtn").disabled = false;
+      }, 3450);
+    }
+
+    function renderMealList() {
+      const listEl = document.getElementById("mealList");
+      listEl.innerHTML = state.meals.map((m) => `
+        <div class="meal-item">
+          <div class="meal-left">
+            <input type="checkbox" ${m.enabled ? "checked" : ""} data-toggle-id="${m.id}" />
+            <div>
+              <div><strong>${m.name}</strong></div>
+              <div class="meal-meta">${m.area} · ${m.budget} · ${m.category}</div>
+            </div>
+          </div>
+          <button type="button" class="danger-soft" data-del-id="${m.id}">刪除</button>
+        </div>
+      `).join("");
+
+      listEl.querySelectorAll("input[type='checkbox']").forEach((cb) => {
+        cb.addEventListener("change", () => {
+          const target = state.meals.find((x) => x.id === cb.dataset.toggleId);
+          if (target) {
+            target.enabled = cb.checked;
+            saveState();
+            drawWheel();
+          }
+        });
+      });
+
+      listEl.querySelectorAll("button[data-del-id]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.meals = state.meals.filter((x) => x.id !== btn.dataset.delId);
+          saveState();
+          renderAll();
+        });
+      });
+    }
+
+    function renderHistory() {
+      const ul = document.getElementById("historyList");
+      if (!state.history.length) {
+        ul.innerHTML = "<li>尚無午餐紀錄，抽中後按「確認吃這家」即可記錄。</li>";
+        return;
+      }
+      ul.innerHTML = state.history.slice(0, 6).map((h) =>
+        `<li>${h.mealName}（${h.area}／${h.budget}）— ${h.timeText}</li>`
+      ).join("");
+    }
+
+    function renderAuth() {
+      document.getElementById("authStatus").textContent = state.isMockLoggedIn
+        ? "已登入（模擬學生帳號）"
+        : "訪客模式（本機模擬）";
+      document.getElementById("toggleAuthBtn").textContent = state.isMockLoggedIn
+        ? "登出"
+        : "模擬 Google 登入";
+    }
+
+    function renderAll() {
+      renderAuth();
+      renderFilterChips("areaFilters", ["全部", "校內", "宵夜街", "後門"], state.areaFilter, (v) => state.areaFilter = v);
+      renderFilterChips("budgetFilters", ["全部", "100元以下", "100-150元", "150元以上"], state.budgetFilter, (v) => state.budgetFilter = v);
+      renderFilterChips("categoryFilters", ["全部", "飯食", "麵食/水餃", "健康餐"], state.categoryFilter, (v) => state.categoryFilter = v);
+      drawWheel();
+      renderMealList();
+      renderHistory();
+    }
+
+    document.getElementById("spinBtn").addEventListener("click", spinWheel);
+
+    document.getElementById("excludeLastBtn").addEventListener("click", () => {
+      if (!state.lastPickedMeal) return;
+      const target = state.meals.find((m) => m.id === state.lastPickedMeal.id);
+      if (target) target.enabled = false;
+      state.lastPickedMeal = null;
+      document.getElementById("excludeLastBtn").disabled = true;
+      document.getElementById("confirmEatBtn").disabled = true;
+      saveState();
+      renderAll();
+      spinWheel();
+    });
+
+    document.getElementById("confirmEatBtn").addEventListener("click", () => {
+      if (!state.lastPickedMeal) return;
+      const now = new Date();
+      const timeText = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      state.history.unshift({
+        id: "h_" + Date.now(),
+        mealName: state.lastPickedMeal.name,
+        area: state.lastPickedMeal.area,
+        budget: state.lastPickedMeal.budget,
+        timeText
+      });
+      saveState();
+      renderHistory();
+    });
+
+    document.getElementById("addMealForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const nameInput = document.getElementById("mealNameInput");
+      const name = nameInput.value.trim();
+      if (!name) return;
+      state.meals.unshift({
+        id: "m_" + Date.now(),
+        name,
+        area: document.getElementById("mealAreaInput").value,
+        budget: document.getElementById("mealBudgetInput").value,
+        category: "飯食",
+        enabled: true
+      });
+      nameInput.value = "";
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById("resetDefaultBtn").addEventListener("click", () => {
+      state.meals = structuredClone(DEFAULT_MEALS);
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      state.searchQuery = e.target.value;
+      drawWheel();
+    });
+
+    document.getElementById("toggleAuthBtn").addEventListener("click", () => {
+      state.isMockLoggedIn = !state.isMockLoggedIn;
+      saveState();
+      renderAuth();
+    });
+
+    document.getElementById("askAiBtn").addEventListener("click", () => {
+      const candidates = getFilteredMeals();
+      if (!candidates.length) {
+        document.getElementById("aiSuggestionText").textContent = "目前沒有符合條件的選項，建議先放寬篩選條件。";
+        document.getElementById("applyAiBtn").disabled = true;
+        return;
+      }
+      const picked = candidates[Math.floor(Math.random() * candidates.length)];
+      state.lastAiMeal = picked;
+      document.getElementById("aiSuggestionText").textContent =
+        `AI 建議：試試「${picked.name}」（${picked.area}・${picked.budget}），符合你目前的篩選條件，適合快速解決午餐選擇！`;
+      document.getElementById("applyAiBtn").disabled = false;
+    });
+
+    document.getElementById("applyAiBtn").addEventListener("click", () => {
+      if (!state.lastAiMeal) return;
+      state.lastPickedMeal = state.lastAiMeal;
+      document.getElementById("resultName").textContent = state.lastPickedMeal.name;
+      document.getElementById("resultDetail").textContent = `${state.lastPickedMeal.area}・${state.lastPickedMeal.budget}・${state.lastPickedMeal.category}（已採用 AI 建議）`;
+      document.getElementById("excludeLastBtn").disabled = false;
+      document.getElementById("confirmEatBtn").disabled = false;
+    });
+
+    loadState();
+    renderAll();
+  </script>
+</body>
+</html>
